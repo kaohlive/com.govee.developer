@@ -6,6 +6,9 @@ const { LIGHT_CAPABILITIES, planLightCommands } = require('../lib/light-command-
 
 //How long Homey collects capability changes before the light listener runs once for all of them
 const LIGHT_DEBOUNCE_MS = 300;
+//Pause between LAN commands to one light. 250 ms is the gap the colour command used to have
+//behind power and brightness (Homey's default debounce) before the listeners were combined.
+const LAN_COMMAND_GAP_MS = 250;
 //Colour temperature range used for LAN devices
 const LAN_KELVIN_MIN = 2000;
 const LAN_KELVIN_MAX = 9000;
@@ -517,8 +520,12 @@ class GoveeLocalDevice extends Device {
       state[capability] = this.hasCapability(capability) ? this.getCapabilityValue(capability) : undefined;
     const plan = planLightCommands(changes, state, this._pendingLightColor || null);
     this.log('Light change '+JSON.stringify(changes)+' -> commands '+JSON.stringify(plan.commands)+(plan.pendingColor ? ', colour kept until the light turns on' : ''));
-    for (const command of plan.commands)
-      await this.sendLightCommand(command);
+    for (let i = 0; i < plan.commands.length; i++) {
+      //A Govee light can miss a LAN command that follows another too closely, and UDP gives no acknowledgement
+      if (i > 0)
+        await new Promise(resolve => this.homey.setTimeout(resolve, LAN_COMMAND_GAP_MS));
+      await this.sendLightCommand(plan.commands[i]);
+    }
     this._pendingLightColor = plan.pendingColor;
     //Homey stores the values it set itself; these are the ones that changed as a consequence
     if (changes.onoff === undefined && plan.onoff !== state.onoff)

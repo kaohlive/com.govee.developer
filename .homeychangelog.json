@@ -325,5 +325,8 @@
   },
   "2.22.0": {
     "en": "Lights now follow Homey moods correctly: a warm white mood no longer turns a Govee light blue or cold white. Changing the colour of a light that is off no longer switches it on; the colour is applied when you turn it on. If a Flow relied on a colour card to switch a light on, add a Turn on card."
+  },
+  "2.22.1": {
+    "en": "Local (LAN) lights respond more reliably to moods: commands to one light are now sent with a short pause in between."
   }
 }
