@@ -2,7 +2,7 @@
 
 const { Device } = require('homey');
 const GoveeSharedDevice = require('./govee-shared-device');
-const { LIGHT_CAPABILITIES, planLightCommands } = require('../lib/light-command-planner');
+const { LIGHT_CAPABILITIES, planLightCommands, sceneOverridesColor } = require('../lib/light-command-planner');
 
 //How long Homey collects capability changes before the light listener runs once for all of them
 const LIGHT_DEBOUNCE_MS = 300;
@@ -640,13 +640,21 @@ class GoveeDevice extends Device {
   }
 
   async onLightCapabilities( changes ) {
+    const startedAt = Date.now();
     const state = {};
     for (const capability of LIGHT_CAPABILITIES)
       state[capability] = this.hasCapability(capability) ? this.getCapabilityValue(capability) : undefined;
     const plan = planLightCommands(changes, state, this._pendingLightColor || null);
     this.log('Light change '+JSON.stringify(changes)+' -> commands '+JSON.stringify(plan.commands)+(plan.pendingColor ? ', colour kept until the light turns on' : ''));
-    for (const command of plan.commands)
+    for (const command of plan.commands) {
+      //A scene asked for at the same moment or later (e.g. by a Flow reacting to this mood) wins over the colour
+      if ((command.type == 'color' || command.type == 'temperature')
+        && sceneOverridesColor(this.driver.sceneRequestedAt(this.data.mac), startedAt, LIGHT_DEBOUNCE_MS)) {
+        this.log('Skipping the '+command.type+' command: a scene was requested for this light');
+        continue;
+      }
       await this.sendLightCommand(command);
+    }
     this._pendingLightColor = plan.pendingColor;
     //Homey stores the values it set itself; these are the ones that changed as a consequence
     if (changes.onoff === undefined && plan.onoff !== state.onoff)

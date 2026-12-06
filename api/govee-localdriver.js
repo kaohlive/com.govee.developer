@@ -240,12 +240,28 @@ class GoveeDriver extends Driver {
     });
   }
 
+  /**
+   * Remembers when a scene (light scene, DIY scene, snapshot, music mode) was requested for a
+   * light, so a colour command from a mood that was set at the same moment does not overwrite it.
+   * @param {string} device The Govee device id (MAC) the scene is for
+   */
+  noteSceneRequested(device) {
+    if (!this._sceneRequestedAt) this._sceneRequestedAt = {};
+    this._sceneRequestedAt[device] = Date.now();
+  }
+
+  sceneRequestedAt(device) {
+    return this._sceneRequestedAt ? this._sceneRequestedAt[device] : undefined;
+  }
+
   async setLightScene(scene, instance, model, device, type) {
+    this.noteSceneRequested(device);
 		this.log('device light scene requested ['+scene+'] for intance '+instance);
     return this.coudapi.setLightScene(scene, instance, model, device);
   }
 
   async setMusicMode(musicMode, sensitivity, model, device) {
+    this.noteSceneRequested(device);
 		this.log('device music mode requested ['+musicMode+'|'+sensitivity+']');
     return this.coudapi.setMusicMode(musicMode, sensitivity, model, device);
   }

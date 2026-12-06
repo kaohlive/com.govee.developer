@@ -328,5 +328,8 @@
   },
   "2.22.1": {
     "en": "Local (LAN) lights respond more reliably to moods: commands to one light are now sent with a short pause in between."
+  },
+  "2.22.2": {
+    "en": "A scene started by a Flow that reacts to a mood is no longer overwritten by the colour of that mood."
   }
 }
