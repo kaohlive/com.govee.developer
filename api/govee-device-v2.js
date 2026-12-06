@@ -2,6 +2,10 @@
 
 const { Device } = require('homey');
 const GoveeSharedDevice = require('./govee-shared-device');
+const { LIGHT_CAPABILITIES, planLightCommands } = require('../lib/light-command-planner');
+
+//How long Homey collects capability changes before the light listener runs once for all of them
+const LIGHT_DEBOUNCE_MS = 300;
 
 const MIN_POLL_INTERVAL = 60000;
 // Govee allows 10,000 cloud API calls per account per day. State polling may
@@ -529,7 +533,12 @@ class GoveeDevice extends Device {
   async setupCapabilities()
   {
     this.log('Now link capabilities with listeners');
-    if (this.hasCapability('onoff'))
+    //Lights get one combined listener for power, brightness and colour (see lib/light-command-planner.js).
+    //On other device types onoff is the appliance and colour its nightlight, so those keep separate listeners.
+    const isLight = this.goveedevicetype == 'light';
+    if (isLight)
+      this.registerLightListener();
+    if (!isLight && this.hasCapability('onoff'))
       this.registerCapabilityListener('onoff', this.onCapabilityOnoff.bind(this));
     if (this.hasCapability('dreamViewToggle.'+this.goveedevicetype))
       this.registerCapabilityListener('dreamViewToggle.'+this.goveedevicetype, this.onCapabilityDreamview.bind(this));
@@ -537,23 +546,25 @@ class GoveeDevice extends Device {
       this.registerCapabilityListener('nightlightToggle.'+this.goveedevicetype, this.onCapabilityNightlight.bind(this));
     if (this.hasCapability('gradientToggle.'+this.goveedevicetype))
       this.registerCapabilityListener('gradientToggle.'+this.goveedevicetype, this.onCapabilityGradient.bind(this));
-    if (this.hasCapability('dim'))
-      this.registerCapabilityListener('dim', this.onCapabilityDim.bind(this));
-    if (this.hasCapability('light_temperature'))
-      this.registerCapabilityListener('light_temperature', this.onCapabilityLightTemperature.bind(this));
-    if(this.hasCapability('light_hue') && this.hasCapability('light_saturation'))
-    {
-      this.registerMultipleCapabilityListener(['light_saturation', 'light_hue'], this.onCapabilityHueSaturation.bind(this))
-    } else {
-      if (this.hasCapability('light_saturation'))
-        this.registerCapabilityListener('light_saturation', this.onCapabilitySaturation.bind(this));
-      if (this.hasCapability('light_hue'))
-        this.registerCapabilityListener('light_hue', this.onCapabilityHue.bind(this));
+    if (!isLight) {
+      if (this.hasCapability('dim'))
+        this.registerCapabilityListener('dim', this.onCapabilityDim.bind(this));
+      if (this.hasCapability('light_temperature'))
+        this.registerCapabilityListener('light_temperature', this.onCapabilityLightTemperature.bind(this));
+      if(this.hasCapability('light_hue') && this.hasCapability('light_saturation'))
+      {
+        this.registerMultipleCapabilityListener(['light_saturation', 'light_hue'], this.onCapabilityHueSaturation.bind(this))
+      } else {
+        if (this.hasCapability('light_saturation'))
+          this.registerCapabilityListener('light_saturation', this.onCapabilitySaturation.bind(this));
+        if (this.hasCapability('light_hue'))
+          this.registerCapabilityListener('light_hue', this.onCapabilityHue.bind(this));
+      }
+      if (this.hasCapability('light_mode'))
+        this.registerCapabilityListener('light_mode', this.onCapabilityLightMode.bind(this));
     }
     if (this.hasCapability('target_humidity'))
       this.registerCapabilityListener('target_humidity', this.onCapabilityTargetHumidity.bind(this));
-    if (this.hasCapability('light_mode'))
-      this.registerCapabilityListener('light_mode', this.onCapabilityLightMode.bind(this));
     if (this.hasCapability('lightScenes.'+this.goveedevicetype))
       this.registerCapabilityListener('lightScenes.'+this.goveedevicetype, this.onCapabilityLightScenes.bind(this));
     if (this.hasCapability('lightDiyScenes.'+this.goveedevicetype))
@@ -619,9 +630,60 @@ class GoveeDevice extends Device {
   }
 
   /**
+   * One debounced listener for all light capabilities, so a mood or Flow that
+   * sets several of them results in one ordered set of commands.
+   */
+  registerLightListener() {
+    const capabilities = LIGHT_CAPABILITIES.filter(capability => this.hasCapability(capability));
+    if (capabilities.length > 0)
+      this.registerMultipleCapabilityListener(capabilities, this.onLightCapabilities.bind(this), LIGHT_DEBOUNCE_MS);
+  }
+
+  async onLightCapabilities( changes ) {
+    const state = {};
+    for (const capability of LIGHT_CAPABILITIES)
+      state[capability] = this.hasCapability(capability) ? this.getCapabilityValue(capability) : undefined;
+    const plan = planLightCommands(changes, state, this._pendingLightColor || null);
+    this.log('Light change '+JSON.stringify(changes)+' -> commands '+JSON.stringify(plan.commands)+(plan.pendingColor ? ', colour kept until the light turns on' : ''));
+    for (const command of plan.commands)
+      await this.sendLightCommand(command);
+    this._pendingLightColor = plan.pendingColor;
+    //Homey stores the values it set itself; these are the ones that changed as a consequence
+    if (changes.onoff === undefined && plan.onoff !== state.onoff)
+      this.setIfHasCapability('onoff', plan.onoff);
+    if (plan.lightMode && changes.light_mode === undefined && plan.lightMode !== state.light_mode)
+      this.setIfHasCapability('light_mode', plan.lightMode);
+    for (const command of plan.commands) {
+      if (command.type == 'temperature' && changes.light_temperature === undefined)
+        this.setIfHasCapability('light_temperature', command.temperature);
+      if (command.type == 'color' && changes.light_hue === undefined)
+        this.setIfHasCapability('light_hue', command.hue);
+      if (command.type == 'color' && changes.light_saturation === undefined)
+        this.setIfHasCapability('light_saturation', command.saturation);
+    }
+  }
+
+  async sendLightCommand( command ) {
+    switch (command.type) {
+      case 'power':
+        return this.driver.turn(command.on ? 1 : 0, this.data.model, this.data.mac, this.goveedevicetype);
+      case 'brightness':
+        //Govee's brightness range starts at 1%
+        return this.driver.brightness(Math.max(command.dim, 0.01), this.data.model, this.data.mac);
+      case 'color':
+        return this.driver.color(command.hue, command.saturation, 1, this.data.model, this.data.mac);
+      case 'temperature': {
+        const range = this.data.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" }).parameters.range;
+        //Homey: 0 is the coldest, 1 the warmest
+        return this.driver.colorTemp(Math.round(range.max-((range.max-range.min)*command.temperature)), this.data.model, this.data.mac);
+      }
+    }
+  }
+
+  /**
    * Turns the device on or off based on the passed value
    * @param {string} value the 'on' or 'off' value of the device state
-   * @param {*} opts 
+   * @param {*} opts
    */
   async onCapabilityOnoff( value, opts ) {
     if(value){

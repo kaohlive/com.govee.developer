@@ -322,5 +322,8 @@
   },
   "2.21.1": {
     "en": "Fixed smart plugs with a nightlight failing to set up; they now also get flow cards for nightlight scenes."
+  },
+  "2.22.0": {
+    "en": "Lights now follow Homey moods correctly: a warm white mood no longer turns a Govee light blue or cold white. Changing the colour of a light that is off no longer switches it on; the colour is applied when you turn it on. If a Flow relied on a colour card to switch a light on, add a Turn on card."
   }
 }

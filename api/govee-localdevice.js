@@ -2,6 +2,13 @@
 
 const { Device } = require('homey');
 const GoveeSharedDevice = require('./govee-shared-device');
+const { LIGHT_CAPABILITIES, planLightCommands } = require('../lib/light-command-planner');
+
+//How long Homey collects capability changes before the light listener runs once for all of them
+const LIGHT_DEBOUNCE_MS = 300;
+//Colour temperature range used for LAN devices
+const LAN_KELVIN_MIN = 2000;
+const LAN_KELVIN_MAX = 9000;
 
 class GoveeLocalDevice extends Device {
   /**
@@ -409,27 +416,13 @@ class GoveeLocalDevice extends Device {
    */
   setupCapabilities()
   {
-    if (this.hasCapability('onoff'))
-      this.registerCapabilityListener('onoff', this.onCapabilityOnoff.bind(this));
-    if (this.hasCapability('dim'))
-      this.registerCapabilityListener('dim', this.onCapabilityDim.bind(this));
-    if (this.hasCapability('light_temperature'))
-      this.registerCapabilityListener('light_temperature', this.onCapabilityLightTemperature.bind(this));
-    if (this.hasCapability('light_mode'))
-      this.registerCapabilityListener('light_mode', this.onCapabilityLightMode.bind(this));
-    if(this.hasCapability('light_hue') && this.hasCapability('light_saturation'))
-    {
-      this.registerMultipleCapabilityListener(['light_saturation', 'light_hue'], this.onCapabilityHueSaturation.bind(this))
-    } else {
-      if (this.hasCapability('light_saturation'))
-        this.registerCapabilityListener('light_saturation', this.onCapabilitySaturation.bind(this));
-      if (this.hasCapability('light_hue'))
-        this.registerCapabilityListener('light_hue', this.onCapabilityHue.bind(this));
-    }
+    //One debounced listener for power, brightness and colour, so a mood or Flow that sets
+    //several of them results in one ordered set of commands (see lib/light-command-planner.js)
+    const lightCapabilities = LIGHT_CAPABILITIES.filter(capability => this.hasCapability(capability));
+    if (lightCapabilities.length > 0)
+      this.registerMultipleCapabilityListener(lightCapabilities, this.onLightCapabilities.bind(this), LIGHT_DEBOUNCE_MS);
     //Cloud enhanced capabilities
     //Do we need to unregister if we loose them?
-    if (this.hasCapability('light_mode'))
-      this.registerCapabilityListener('light_mode', this.onCapabilityLightMode.bind(this));
     if (this.hasCapability('lightScenes.'+this.goveedevicetype))
       this.registerCapabilityListener('lightScenes.'+this.goveedevicetype, this.onCapabilityLightScenes.bind(this));
     if (this.hasCapability('lightDiyScenes.'+this.goveedevicetype))
@@ -515,110 +508,50 @@ class GoveeLocalDevice extends Device {
   }
 
   /**
-   * Turns the device on or off based on the passed value
-   * @param {string} value the 'on' or 'off' value of the device state
-   * @param {*} opts 
+   * Handles all light capabilities Homey changes in one go (onoff, dim, colour, temperature, light_mode).
+   * @param {object} changes The changed capability values, keyed by capability id
    */
-  async onCapabilityOnoff( value, opts ) {
-    await this.driver.turn(value,this.data.id);
-    this.setIfHasCapability('onoff', value);
+  async onLightCapabilities( changes ) {
+    const state = {};
+    for (const capability of LIGHT_CAPABILITIES)
+      state[capability] = this.hasCapability(capability) ? this.getCapabilityValue(capability) : undefined;
+    const plan = planLightCommands(changes, state, this._pendingLightColor || null);
+    this.log('Light change '+JSON.stringify(changes)+' -> commands '+JSON.stringify(plan.commands)+(plan.pendingColor ? ', colour kept until the light turns on' : ''));
+    for (const command of plan.commands)
+      await this.sendLightCommand(command);
+    this._pendingLightColor = plan.pendingColor;
+    //Homey stores the values it set itself; these are the ones that changed as a consequence
+    if (changes.onoff === undefined && plan.onoff !== state.onoff)
+      this.setIfHasCapability('onoff', plan.onoff);
+    if (plan.lightMode && changes.light_mode === undefined && plan.lightMode !== state.light_mode)
+      this.setIfHasCapability('light_mode', plan.lightMode);
+    for (const command of plan.commands) {
+      if (command.type == 'temperature' && changes.light_temperature === undefined)
+        this.setIfHasCapability('light_temperature', command.temperature);
+      if (command.type == 'color' && changes.light_hue === undefined)
+        this.setIfHasCapability('light_hue', command.hue);
+      if (command.type == 'color' && changes.light_saturation === undefined)
+        this.setIfHasCapability('light_saturation', command.saturation);
+    }
+  }
+
+  async sendLightCommand( command ) {
+    switch (command.type) {
+      case 'power':
+        return this.driver.turn(command.on, this.data.id);
+      case 'brightness':
+        //Govee's brightness range starts at 1%
+        return this.driver.brightness(Math.max(command.dim, 0.01), this.data.id);
+      case 'color':
+        return this.driver.color(command.hue, command.saturation, 1, this.data.id);
+      case 'temperature':
+        //The LAN API does not report a range; Homey: 0 is the coldest, 1 the warmest
+        return this.driver.colorTemp(Math.round(LAN_KELVIN_MAX-((LAN_KELVIN_MAX-LAN_KELVIN_MIN)*command.temperature)), this.data.id);
+    }
   }
 
   async onLackWaterOnoff( value, opts ) {
     this.setIfHasCapability('alarm_tank_empty', value);
-  }
-
-  /**
-   * Sets the device to the desired brightness level
-   * @param {number} value a value between 0 and 100 to indicate the desired brightness level of the device
-   * @param {*} opts 
-   */
-  async onCapabilityDim( value, opts ) {
-    await this.driver.brightness(value,this.data.id);
-    this.setIfHasCapability('dim', value);
-  }
-
-  /**
-   * Sets the saturation value of the color
-   * @param {number} value The percentage of the color saturation
-   * @param {*} opts 
-   */
-  async onCapabilitySaturation( value, opts ) {
-    //Since we need full RGB values for Govee, Lets retrieve the hue value
-    var hue = this.getState().light_hue;
-    var light = 1;
-    this.log("Capability trigger: Saturation");
-    await this.driver.color(hue,value,light,this.data.id);
-    this.setIfHasCapability('light_saturation', value);
-  }
-
-  /**
-   * Sets the Hue of the color
-   * @param {number} value The color in gradient value based on the color wheel of Homey
-   * @param {*} opts 
-   */
-  async onCapabilityHue( value, opts ) {
-    //Since we need full RGB values for Govee, lets retrieve the saturation
-    var saturation = this.getState().light_saturation;
-    var light = 1;
-    this.log("Capability trigger: Hue");
-    await this.driver.color(value,saturation,light,this.data.id);
-    this.setIfHasCapability('light_hue', value);
-  }
-
-  /**
-   * Sets the Hue and Saturation of the color
-   * @param {number} value The color in gradient value based on the color wheel of Homey
-   * @param {*} opts 
-   */
-  async onCapabilityHueSaturation( newValues, opts ) {
-    var light = 1;
-    this.log("Capability trigger: Hue & Saturation "+JSON.stringify(newValues));
-    let sat = newValues.light_saturation;
-    let hue = newValues.light_hue;
-    //Sometimes we do not get both values, in case of a set random color for example.
-    if (sat==undefined) 
-      return this.onCapabilityHue(hue);
-    if(hue==undefined)
-      return this.onCapabilitySaturation(sat);
-    //Else we got both
-    await this.driver.color(hue,sat,light,this.data.id);
-    this.setIfHasCapability('light_hue', hue);
-    this.setIfHasCapability('light_saturation', sat);
-  }
-
-  /**
-   * Sets the Light mode for color or temperature
-   * @param {string} value The light mode from the enum color,temperature
-   * @param {*} opts 
-   */
-    async onCapabilityLightMode( value, opts ) {
-      this.log("Capability trigger: Switch light modes");
-      this.setIfHasCapability('light_mode', value);
-      // if(value=='temperature'){
-      //   var colorTemp = await this.getState().light_temperature;
-      //   await this.onCapabilityLightTemperature(colorTemp);
-      // } else if (value=='color'){
-      //   var hue = this.getState().light_hue;  
-      //   await this.onCapabilityHue(hue);
-      // }
-    }
-
-  /**
-   * Sets the color temperature of the device
-   * @param {number} value The color temperature in percentage of the range of the device
-   * @param {*} opts 
-   */
-  async onCapabilityLightTemperature( value, opts ) {
-    //If the capability colorTem is available, these properties should be also
-    let rangeMin = 2000;
-    let rangeMax = 9000;
-    var relativeColorTemp = rangeMax-((rangeMax-rangeMin)*value);
-    if(value>=0)
-    {
-      await this.driver.colorTemp(relativeColorTemp,this.data.id);
-      await this.setIfHasCapability('light_temperature', value);
-    }
   }
 
   setIfHasCapability(cap, value) {
