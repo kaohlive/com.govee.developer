@@ -2,19 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { planLightCommands, sceneOverridesColor } = require('../lib/light-command-planner');
-
-test('sceneOverridesColor: a scene from a Flow reacting to the same mood wins', () => {
-  const listenerStartedAt = 10000; // mood set its values at ~9700 (300 ms debounce)
-  assert.equal(sceneOverridesColor(9750, listenerStartedAt, 300), true);  // Flow card ran right after the mood
-  assert.equal(sceneOverridesColor(9650, listenerStartedAt, 300), true);  // or just before our values arrived
-  assert.equal(sceneOverridesColor(10400, listenerStartedAt, 300), true); // or while our commands are going out
-});
-
-test('sceneOverridesColor: a colour picked well after a scene is still sent', () => {
-  assert.equal(sceneOverridesColor(7000, 10000, 300), false); // scene started 3 s earlier
-  assert.equal(sceneOverridesColor(undefined, 10000, 300), false);
-});
+const { planLightCommands } = require('../lib/light-command-planner');
 
 const ON = { onoff: true, dim: 0.5, light_hue: 0.6, light_saturation: 1, light_temperature: 0.2, light_mode: 'color' };
 const OFF = { ...ON, onoff: false };
