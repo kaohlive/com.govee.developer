@@ -328,5 +328,8 @@
   },
   "2.22.1": {
     "en": "Local (LAN) lights respond more reliably to moods: commands to one light are now sent with a short pause in between."
+  },
+  "2.22.3": {
+    "en": "The \"scene is active\" condition is now correct after you pick a scene or DIY scene on the device itself, and after a colour or mood replaced the scene."
   }
 }

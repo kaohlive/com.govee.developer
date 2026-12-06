@@ -654,6 +654,9 @@ class GoveeDevice extends Device {
     if (plan.lightMode && changes.light_mode === undefined && plan.lightMode !== state.light_mode)
       this.setIfHasCapability('light_mode', plan.lightMode);
     for (const command of plan.commands) {
+      //A plain colour or colour temperature replaces whatever scene the light was showing
+      if (command.type == 'temperature' || command.type == 'color')
+        this.sharedDevice.setActiveScene(this, null);
       if (command.type == 'temperature' && changes.light_temperature === undefined)
         this.setIfHasCapability('light_temperature', command.temperature);
       if (command.type == 'color' && changes.light_hue === undefined)
@@ -740,6 +743,8 @@ class GoveeDevice extends Device {
       this.setWarning('Will switch to scene '+this.lightScenes.options[value].name);
       this.log('Mode switched to item '+value+' that results in scene '+JSON.stringify(this.lightScenes.options[value]));
       await this.driver.setLightScene(this.lightScenes.options[value].value, "lightScene", this.data.model, this.data.mac, this.goveedevicetype);
+      //The device tile must record the active scene the same way the Flow cards do
+      this.sharedDevice.setActiveScene(this, 'lightScenes', value);
       this.unsetWarning();
     }
 
@@ -763,6 +768,8 @@ class GoveeDevice extends Device {
         this.setWarning('Will switch to diy scene '+this.diyScenes.options[value].name);
         this.log('Mode switched to item '+value+' that results in diy scene '+JSON.stringify(this.diyScenes.options[value]));
         await this.driver.setLightScene(this.diyScenes.options[value].value, "diyScene", this.data.model, this.data.mac, this.goveedevicetype);
+        //The device tile must record the active scene the same way the Flow cards do
+        this.sharedDevice.setActiveScene(this, 'lightDiyScenes', value);
         this.unsetWarning();
       }
 
@@ -775,6 +782,8 @@ class GoveeDevice extends Device {
           this.setWarning('Will switch to nightlight scene '+this.nightlightScenes.options[value].name);
           this.log('Mode switched to item '+value+' that results in diy scene '+JSON.stringify(this.nightlightScenes.options[value]));
           await this.driver.setMode(this.nightlightScenes.options[value].value, "nightlightScene", this.data.model, this.data.mac, this.goveedevicetype);
+          //The device tile must record the active scene the same way the Flow cards do
+          this.sharedDevice.setActiveScene(this, 'nightlightScenes', value);
           this.unsetWarning();
         }
   

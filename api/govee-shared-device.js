@@ -1,5 +1,26 @@
+//The scene capabilities of which a device shows one at a time
+const SCENE_CAPABILITIES = ['lightScenes', 'lightDiyScenes', 'nightlightScenes'];
+
 class GoveeSharedDeviceClient {
     constructor() {
+    }
+
+    /**
+     * Records which kind of scene a device is showing. A device shows one at a time, so the
+     * other kinds are cleared; every way of starting a scene (Flow card, device tile) uses this.
+     * @param {object} device The Homey device
+     * @param {string|null} capability 'lightScenes', 'lightDiyScenes' or 'nightlightScenes', or null
+     *   when a plain colour or colour temperature replaced whatever scene was active
+     * @param {number} [index] The index of the active scene within that kind
+     */
+    setActiveScene(device, capability, index) {
+      for (const kind of SCENE_CAPABILITIES) {
+        const id = kind+'.'+device.goveedevicetype;
+        if (!device.hasCapability(id)) continue;
+        const value = kind === capability ? index : null;
+        if (device.getCapabilityValue(id) !== value)
+          device.setCapabilityValue(id, value).catch( reason => device.log('Error while updating capability: '+reason) );
+      }
     }
 
     async refreshDynamicCapabilities(currentState,device)
@@ -365,9 +386,7 @@ class GoveeSharedDeviceClient {
                   const sceneIndex = args.device.lightScenes.options.findIndex((obj) => obj.value.id === args.lightScene.value.id);
                   //console.log('Scene selected index: '+sceneIndex);
                   args.device.setIfHasCapability('onoff', true);
-                  args.device.setCapabilityValue('lightScenes.'+device.goveedevicetype, sceneIndex).catch( reason => args.device.log('Error while updating capability: '+reason) );
-                  args.device.setIfHasCapability('nightlightScenes.'+device.goveedevicetype, null);
-                  args.device.setIfHasCapability('lightDiyScenes.'+device.goveedevicetype, null);
+                  this.setActiveScene(args.device, 'lightScenes', sceneIndex);
                   resolve(true);
                 }, (_error) => {
                   reject(_error);
@@ -396,7 +415,7 @@ class GoveeSharedDeviceClient {
               return new Promise((resolve, reject) => {
                   device.log('now send the light scene capability command');
                   device.driver.setLightScene(randomScene.value, "lightScene", args.device.data.model, args.device.data.mac, args.device.goveedevicetype).then(() => {
-                    args.device.setCapabilityValue('lightScenes.'+device.goveedevicetype, randomIndex).catch( reason => args.device.log('Error while updating capability: '+reason) );
+                    this.setActiveScene(args.device, 'lightScenes', randomIndex);
                     resolve(true);
                   }, (_error) => {
                     reject(_error);
@@ -439,9 +458,7 @@ class GoveeSharedDeviceClient {
               device.log('now send the nightlight scene capability command');
               device.driver.setMode(args.nightlightScene.value, "nightlightScene", args.device.data.model, args.device.data.mac, args.device.goveedevicetype).then(() => {
                 const sceneIndex = args.device.nightlightScenes.options.findIndex((obj) => obj.value.id === args.nightlightScene.value.id);
-                args.device.setCapabilityValue('nightlightScenes.'+device.goveedevicetype, sceneIndex).catch( reason => args.device.log('Error while updating capability: '+reason) );
-                args.device.setIfHasCapability('lightScenes.'+device.goveedevicetype, null);
-                args.device.setIfHasCapability('lightDiyScenes.'+device.goveedevicetype, null);
+                this.setActiveScene(args.device, 'nightlightScenes', sceneIndex);
                 resolve(true);
               }, (_error) => {
                 reject(_error);
@@ -470,7 +487,7 @@ class GoveeSharedDeviceClient {
             return new Promise((resolve, reject) => {
                 device.log('now send the nightlight scene capability command');
                 device.driver.setMode(randomScene.value, "nightlightScene", args.device.data.model, args.device.data.mac, args.device.goveedevicetype).then(() => {
-                  args.device.setCapabilityValue('nightlightScenes.'+device.goveedevicetype, randomIndex).catch( reason => args.device.log('Error while updating capability: '+reason) );
+                  this.setActiveScene(args.device, 'nightlightScenes', randomIndex);
                   resolve(true);
                 }, (_error) => {
                   reject(_error);
@@ -700,9 +717,7 @@ createSegmentCollection(segmentField)
             device.driver.setLightScene(args.diyScene.value, "diyScene", args.device.data.model, args.device.data.mac, args.device.goveedevicetype).then(() => {
             const sceneIndex = args.device.diyScenes.options.findIndex((obj) => obj.value === args.diyScene.value);
             args.device.setIfHasCapability('onoff', true);
-            args.device.setCapabilityValue('lightDiyScenes.'+device.goveedevicetype, sceneIndex).catch( reason => args.device.log('Error while updating capability: '+reason) );
-            args.device.setIfHasCapability('lightScenes.'+device.goveedevicetype, null);
-            args.device.setIfHasCapability('nightlightScenes.'+device.goveedevicetype, null);
+            this.setActiveScene(args.device, 'lightDiyScenes', sceneIndex);
             resolve(true);
           }, (_error) => {
             reject(_error);
@@ -731,7 +746,7 @@ createSegmentCollection(segmentField)
               return new Promise((resolve, reject) => {
                   device.log('now send the light scene capability command');
                   device.driver.setLightScene(randomScene.value, "diyScene", args.device.data.model, args.device.data.mac, args.device.goveedevicetype).then(() => {
-                    args.device.setCapabilityValue('lightDiyScenes.'+device.goveedevicetype, randomIndex).catch( reason => args.device.log('Error while updating capability: '+reason) );
+                    this.setActiveScene(args.device, 'lightDiyScenes', randomIndex);
                     resolve(true);
                   }, (_error) => {
                     reject(_error);
