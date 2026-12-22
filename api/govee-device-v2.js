@@ -45,6 +45,15 @@ function toNumber(value) {
   return undefined;
 }
 
+//Lights report their colour temperature as "colorTemperatureK"; Govee's GeneralGroup reports it as "colorTemperature"
+const COLOR_TEMPERATURE_INSTANCES = ['colorTemperatureK', 'colorTemperature'];
+function findColorTemperature(capabilitieslist) {
+  return (capabilitieslist || []).find(function(e) { return COLOR_TEMPERATURE_INSTANCES.includes(e.instance) });
+}
+
+//A Govee group of lights accepts commands, but /device/state reports nothing for it
+const GROUP_SKUS = ['GeneralGroup'];
+
 class GoveeDevice extends Device {
   /**
    * onInit is called when the device is initialized.
@@ -135,7 +144,7 @@ class GoveeDevice extends Device {
       interval = MIN_POLL_INTERVAL;
     let cloudDevices = 0;
     for (const driver of Object.values(this.homey.drivers.getDrivers()))
-      cloudDevices += driver.getDevices().filter(d => d instanceof GoveeDevice).length;
+      cloudDevices += driver.getDevices().filter(d => d instanceof GoveeDevice && !(d.data && GROUP_SKUS.includes(d.data.model))).length;
     const budgetInterval = Math.ceil(cloudDevices * DAY_MS / DAILY_POLL_BUDGET);
     if (budgetInterval > interval) {
       if (this._pollInterval !== budgetInterval)
@@ -177,6 +186,14 @@ class GoveeDevice extends Device {
       //Setup failed before the device data was loaded (e.g. a network error); retry it instead of staying dead until an app restart
       this.error('Cannot refresh state: device data not initialized, retrying device setup');
       this.setupDevice();
+      return;
+    }
+    if (GROUP_SKUS.includes(this.data.model)) {
+      //Polling would only cost API calls: the values Homey shows are the last ones it sent to the group
+      if (!this._groupStateLogged) {
+        this._groupStateLogged = true;
+        this.log('Govee reports no state for a group, so it is not polled');
+      }
       return;
     }
     this.log('govee.'+this.goveedevicetype+'.'+this.data.model+': '+this.data.name+' device state to be retrieved');
@@ -228,11 +245,11 @@ class GoveeDevice extends Device {
       if (this.hasCapability('light_temperature'))
       {
         this.log('Processing the colorTemp state');
-        var colorTempState = currentState.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" })
+        var colorTempState = findColorTemperature(currentState.capabilitieslist)
 
         if(colorTempState.state.value!=0)
         {
-          var colorTempOptions = this.data.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" });
+          var colorTempOptions = findColorTemperature(this.data.capabilitieslist);
           let rangeMin = colorTempOptions.parameters.range.min;
           let rangeMax = colorTempOptions.parameters.range.max;
           let rangeTotal = rangeMax-rangeMin;
@@ -256,7 +273,7 @@ class GoveeDevice extends Device {
       {
         this.log('Processing the colorRGB state');
         var colorRGB = currentState.capabilitieslist.find(function(e) { return e.instance == "colorRgb" })
-        var colorTempOptions = currentState.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" })
+        var colorTempOptions = findColorTemperature(currentState.capabilitieslist)
         if(colorTempOptions.state.value==0)
         {
           var colorHSV=this.driver.colorCommandGetParser(colorRGB.state.value);
@@ -413,12 +430,12 @@ class GoveeDevice extends Device {
         await this.removeCapability('alarm_presence');
     }
 
-    if(this.data.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" })) {
+    if(findColorTemperature(this.data.capabilitieslist)) {
       if(!this.hasCapability('light_temperature'))
         await this.addCapability('light_temperature');
     } else if(this.hasCapability('light_temperature'))
       await this.removeCapability('light_temperature');  
-    if(this.data.capabilitieslist.find(function(e) { return e.instance == "colorRgb" }) && this.data.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" })) {
+    if(this.data.capabilitieslist.find(function(e) { return e.instance == "colorRgb" }) && findColorTemperature(this.data.capabilitieslist)) {
       if(!this.hasCapability('light_mode'))
         await this.addCapability('light_mode');
     } else if(this.hasCapability('light_mode'))
@@ -676,9 +693,10 @@ class GoveeDevice extends Device {
       case 'color':
         return this.driver.color(command.hue, command.saturation, 1, this.data.model, this.data.mac);
       case 'temperature': {
-        const range = this.data.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" }).parameters.range;
+        const colorTemperature = findColorTemperature(this.data.capabilitieslist);
+        const range = colorTemperature.parameters.range;
         //Homey: 0 is the coldest, 1 the warmest
-        return this.driver.colorTemp(Math.round(range.max-((range.max-range.min)*command.temperature)), this.data.model, this.data.mac);
+        return this.driver.colorTemp(Math.round(range.max-((range.max-range.min)*command.temperature)), this.data.model, this.data.mac, colorTemperature.instance);
       }
     }
   }
@@ -855,13 +873,13 @@ class GoveeDevice extends Device {
   async onCapabilityLightTemperature( value, opts ) {
     //If the capability colorTem is available, these properties should be also
     this.log("Capability trigger: Temperature: "+value);
-    var colorTempOptions = this.data.capabilitieslist.find(function(e) {return e.instance == "colorTemperatureK" });
+    var colorTempOptions = findColorTemperature(this.data.capabilitieslist);
     let rangeMin = colorTempOptions.parameters.range.min;
     let rangeMax = colorTempOptions.parameters.range.max;
     var relativeColorTemp = rangeMax-((rangeMax-rangeMin)*value);
     if(value>=0)
     {
-      await this.driver.colorTemp(relativeColorTemp,this.data.model, this.data.mac);
+      await this.driver.colorTemp(relativeColorTemp,this.data.model, this.data.mac, colorTempOptions.instance);
       this.setIfHasCapability('light_temperature', value);
     }
   }

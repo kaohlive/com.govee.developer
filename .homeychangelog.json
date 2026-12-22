@@ -331,5 +331,8 @@
   },
   "2.22.3": {
     "en": "The \"scene is active\" condition is now correct after you pick a scene or DIY scene on the device itself, and after a colour or mood replaced the scene."
+  },
+  "2.23.0": {
+    "en": "Govee light groups can now be added as one light, with on/off, brightness, colour and colour temperature. Govee does not report the state of a group, so Homey shows the last values it sent."
   }
 }

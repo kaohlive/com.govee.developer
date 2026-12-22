@@ -3,6 +3,8 @@
 const { Driver } = require('homey');
 const tinycolor = require('tinycolor2');
 const gv = require('./govee-api-v2');
+const fs = require('fs');
+const path = require('path');
 
 class GoveeDriver extends Driver {
   /**
@@ -62,7 +64,7 @@ class GoveeDriver extends Driver {
     var devices = await devicelist.data.map((device) => {
       let goveedevice = {
         id: device.device,
-        icon: '../../../assets/add_list_type_device_'+device.sku.substring(1)+'.svg',
+        icon: this.pairingIcon(device.sku),
         name: device.deviceName,
         data: {
           id: device.device,
@@ -84,13 +86,23 @@ class GoveeDriver extends Driver {
     var filteredDevices=null;
     if (type=='device' || type=='appliance')
       if(type=='device')
-        filteredDevices = devices.filter(n => n.data.type === 'devices.types.light');
+        //A GeneralGroup (a Govee group of lights) has no type, but is controlled like one light
+        filteredDevices = devices.filter(n => n.data.type === 'devices.types.light' || n.data.model === 'GeneralGroup');
       else         
-        filteredDevices = devices.filter(n => n.data.type !== 'devices.types.light');
+        filteredDevices = devices.filter(n => n.data.type !== 'devices.types.light' && n.data.model !== 'GeneralGroup');
     else         
       filteredDevices = devices.filter(n => n.data.type === 'devices.types.'+type);
     this.log ('listed: '+filteredDevices.length+' govee '+type);
     return filteredDevices;
+  }
+
+  /**
+   * The pairing list icon for a Govee SKU: the hexagon of the group widget for a group, the model's
+   * own icon when we have one, otherwise none, so Homey shows the driver icon.
+   */
+  pairingIcon(sku) {
+    const file = sku === 'GeneralGroup' ? 'add_list_type_device_group.svg' : 'add_list_type_device_'+sku.substring(1)+'.svg';
+    return fs.existsSync(path.join(__dirname, '..', 'assets', file)) ? '../../../assets/'+file : undefined;
   }
 
   async deviceState(model, device) {
@@ -189,11 +201,11 @@ class GoveeDriver extends Driver {
     return this.api.range(instance, value, model, device);
   }
 
-  async colorTemp(colortemp, model, device) {
+  async colorTemp(colortemp, model, device, instance) {
     //We need to correct the Homey color temp to what Govee expects
     var correctColorTemp = colortemp;
-    this.log('device saturation change requested ['+correctColorTemp+']');
-    return this.api.colorTemp(correctColorTemp, model, device);
+    this.log('device color temperature change requested ['+correctColorTemp+']');
+    return this.api.colorTemp(correctColorTemp, model, device, instance);
   }
 
   async color(hue, sat, light, model, device) {

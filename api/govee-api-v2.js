@@ -427,7 +427,7 @@ class GoveeClient {
   }
 
   //Ensure that the colortemp fits the range specified by the device properties
-  colorTemp(colortemp, model, device) {
+  colorTemp(colortemp, model, device, instance = 'colorTemperatureK') {
     return new Promise((resolve, reject) => {
         //console.log('attempt set color temp of device ['+device+':'+model+'] to new temp: '+colortemp)
         let params = {
@@ -437,7 +437,7 @@ class GoveeClient {
             "device": device,
             "capability": {
               "type": "devices.capabilities.color_setting",
-              "instance": "colorTemperatureK",
+              "instance": instance,
               "value": colortemp
             }
           }
