@@ -337,5 +337,8 @@
   },
   "2.24.0": {
     "en": "New Light group driver: add any Govee group or DreamView scene as a light, with all the controls Govee offers for it. The old group and DreamView flow cards are deprecated but keep working, also for groups Govee has converted to its new group type."
+  },
+  "2.24.1": {
+    "en": "New image for the Light group driver."
   }
 }
