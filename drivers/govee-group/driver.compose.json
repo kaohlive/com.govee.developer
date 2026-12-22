@@ -1,0 +1,34 @@
+{
+  "id": "govee-group",
+  "name": {
+    "en": "Light group"
+  },
+  "class": "light",
+  "platforms": ["local","cloud"],
+  "connectivity": [ "cloud" ],
+  "capabilities": ["onoff","dim","light_saturation","light_hue","light_temperature","light_mode","lightScenes.group","lightDiyScenes.group","snapshots.group","musicMode.group","dreamViewToggle.group","gradientToggle.group","segmentControlColor.group","segmentControlBrightness.group"],
+  "images": {
+    "small": "/drivers/govee-group/assets/images/small.png",
+    "large": "/drivers/govee-group/assets/images/large.png",
+    "xlarge": "/drivers/govee-group/assets/images/xlarge.png"
+  },
+  "pair": [
+    {
+      "id": "api_settings"
+    },
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "options": {
+        "singular": false
+      },
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
+  ]
+}

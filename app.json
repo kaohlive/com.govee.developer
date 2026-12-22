@@ -2,7 +2,7 @@
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.govee.developer",
   "brandColor": "#00ACE7",
-  "version": "2.23.0",
+  "version": "2.24.0",
   "compatibility": ">=12.2.0",
   "sdk": 3,
   "platforms": [
@@ -75,6 +75,7 @@
   "flow": {
     "actions": [
       {
+        "deprecated": true,
         "title": {
           "en": "Toggle Dreamview scene"
         },
@@ -120,6 +121,7 @@
         "id": "toggle-dreamview-device"
       },
       {
+        "deprecated": true,
         "title": {
           "en": "Toggle device group"
         },
@@ -165,6 +167,7 @@
         "id": "toggle-group-device"
       },
       {
+        "deprecated": true,
         "title": {
           "en": "Toggle same-model group"
         },
@@ -1061,6 +1064,325 @@
             "placeholder": {
               "en": "Work mode"
             }
+          }
+        ]
+      },
+      {
+        "id": "activate-dreamview.group",
+        "title": {
+          "en": "Toggle the dream view mode"
+        },
+        "titleFormatted": {
+          "en": "Activate the dreamview mode [[activate]]"
+        },
+        "titleTrue": {
+          "en": "Activate dream view mode"
+        },
+        "titleFalse": {
+          "en": "Deactivate dream view mode"
+        },
+        "insightsTitleTrue": {
+          "en": "Dream view mode was activated"
+        },
+        "insightsTitleTFalse": {
+          "en": "Dream view mode was deactivated"
+        },
+        "hint": {
+          "en": "Activates or deactivates the dream view mode that is supported by the light (music or video)"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=dreamViewToggle.group"
+          },
+          {
+            "type": "checkbox",
+            "name": "activate",
+            "title": {
+              "en": "Activate"
+            },
+            "placeholder": {
+              "en": "Activate"
+            }
+          }
+        ]
+      },
+      {
+        "id": "activate-music-mode.group",
+        "title": {
+          "en": "Activate music mode"
+        },
+        "hint": {
+          "en": "Activates the music mode in the specified mode and sensitivity"
+        },
+        "titleFormatted": {
+          "en": "Activate music mode [[musicMode]] with sensitivity [[sensitivity]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=musicMode.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "musicMode",
+            "title": {
+              "en": "Music mode"
+            },
+            "placeholder": {
+              "en": "Music mode"
+            }
+          },
+          {
+            "type": "range",
+            "name": "sensitivity",
+            "title": {
+              "en": "Sensitivity"
+            },
+            "placeholder": {
+              "en": "Sensitivity"
+            },
+            "labelDecimals": 0,
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "label": "%",
+            "labelMultiplier": 1
+          }
+        ]
+      },
+      {
+        "id": "activate-snapshot.group",
+        "title": {
+          "en": "Activate snapshot"
+        },
+        "hint": {
+          "en": "Activates a previously created snapshot for your light configuration"
+        },
+        "titleFormatted": {
+          "en": "Activate snapshot [[snapshot]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=snapshots.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "snapshot",
+            "title": {
+              "en": "Snapshot"
+            },
+            "placeholder": {
+              "en": "game setup"
+            }
+          }
+        ]
+      },
+      {
+        "id": "set-segment-brightness.group",
+        "title": {
+          "en": "Control the brightness of a segment of the light"
+        },
+        "hint": {
+          "en": "Use the dropdown to set a specific segment to one color, or use the Segment List input to list one or multiple segments to set to a specific brightness"
+        },
+        "titleFormatted": {
+          "en": "Set [[segmentNr]] or segments [[segmentArray]] to brightness [[segmentBrightness]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=segmentControlBrightness.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "segmentNr",
+            "title": {
+              "en": "Segment"
+            },
+            "required": false,
+            "placeholder": {
+              "en": "Segment"
+            }
+          },
+          {
+            "type": "text",
+            "name": "segmentArray",
+            "title": {
+              "en": "Segment list"
+            },
+            "required": false,
+            "placeholder": {
+              "en": "1,3,5,..."
+            }
+          },
+          {
+            "type": "range",
+            "name": "segmentBrightness",
+            "title": {
+              "en": "Segment brightness"
+            },
+            "labelDecimals": 0,
+            "min": 0,
+            "max": 100,
+            "step": 1,
+            "label": "%",
+            "labelMultiplier": 1,
+            "placeholder": {
+              "en": "Brightness"
+            }
+          }
+        ]
+      },
+      {
+        "id": "set-segment-color.group",
+        "title": {
+          "en": "Control the color of a segment of the light"
+        },
+        "hint": {
+          "en": "Use the dropdown to set a specific segment to one color, or use the Segment List input to list one or multiple segments to set to a specific color."
+        },
+        "titleFormatted": {
+          "en": "Set [[segmentNr]] or segments [[segmentArray]] to color [[segmentColor]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=segmentControlColor.group"
+          },
+          {
+            "type": "color",
+            "name": "segmentColor",
+            "title": {
+              "en": "Segment color"
+            },
+            "placeholder": {
+              "en": "Red"
+            }
+          },
+          {
+            "type": "text",
+            "name": "segmentArray",
+            "title": {
+              "en": "Segment list"
+            },
+            "required": false,
+            "placeholder": {
+              "en": "1,3,5,..."
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "segmentNr",
+            "title": {
+              "en": "Segment"
+            },
+            "required": false,
+            "placeholder": {
+              "en": "Segment"
+            }
+          }
+        ]
+      },
+      {
+        "id": "switch-to-diy-light-scene.group",
+        "title": {
+          "en": "Switch to diy scene"
+        },
+        "hint": {
+          "en": "Switches to the selected DIY scene (and turns on the light if off)"
+        },
+        "titleFormatted": {
+          "en": "Switch to DIY scene [[diyScene]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=lightDiyScenes.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "diyScene",
+            "title": {
+              "en": "DIY Scene"
+            },
+            "placeholder": {
+              "en": "Valentine special"
+            }
+          }
+        ]
+      },
+      {
+        "id": "switch-to-random-diy-light-scene.group",
+        "title": {
+          "en": "Switch to random diy scene"
+        },
+        "hint": {
+          "en": "Switches to a random diy scene (and turns on the light if off)"
+        },
+        "titleFormatted": {
+          "en": "Switch to random diy scene"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=lightDiyScenes.group"
+          }
+        ]
+      },
+      {
+        "id": "switch-to-light-scene.group",
+        "title": {
+          "en": "Switch to light scene"
+        },
+        "hint": {
+          "en": "Switches to the selected light scene (and turns on the light if off)"
+        },
+        "titleFormatted": {
+          "en": "Switch to light scene [[lightScene]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=lightScenes.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "lightScene",
+            "title": {
+              "en": "Scene"
+            },
+            "placeholder": {
+              "en": "Sunset glow"
+            }
+          }
+        ]
+      },
+      {
+        "id": "switch-to-random-light-scene.group",
+        "title": {
+          "en": "Switch to random light scene"
+        },
+        "hint": {
+          "en": "Switches to a random light scene (and turns on the light if off)"
+        },
+        "titleFormatted": {
+          "en": "Switch to random light scene"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=lightScenes.group"
           }
         ]
       },
@@ -2578,6 +2900,93 @@
         ]
       },
       {
+        "id": "lightDiyscene-active.group",
+        "title": {
+          "en": "A specific DIY scene is active"
+        },
+        "titleFormatted": {
+          "en": "The DIY scene [[diyScene]] !{{Is|Isn't}} active"
+        },
+        "hint": {
+          "en": "Current active DIY scene"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=lightDiyScenes.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "diyScene",
+            "title": {
+              "en": "DIY scene"
+            },
+            "placeholder": {
+              "en": "DIY scene"
+            }
+          }
+        ]
+      },
+      {
+        "id": "lightscene-active.group",
+        "title": {
+          "en": "A specific light scene is active"
+        },
+        "titleFormatted": {
+          "en": "The light scene [[lightScene]] !{{Is|Isn't}} active"
+        },
+        "hint": {
+          "en": "Current active light scene"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=lightScenes.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "lightScene",
+            "title": {
+              "en": "Light scene"
+            },
+            "placeholder": {
+              "en": "Light scene"
+            }
+          }
+        ]
+      },
+      {
+        "id": "nightlightscene-active.group",
+        "title": {
+          "en": "A specific nightlight scene is active"
+        },
+        "titleFormatted": {
+          "en": "The nightlight scene [[nightlightScene]] !{{Is|Isn't}} active"
+        },
+        "hint": {
+          "en": "Current active nightlight scene"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=govee-group&capabilities=nightlightScenes.group"
+          },
+          {
+            "type": "autocomplete",
+            "name": "nightlightScene",
+            "title": {
+              "en": "Nightlight scene"
+            },
+            "placeholder": {
+              "en": "Nightlight scene"
+            }
+          }
+        ]
+      },
+      {
         "id": "nightlightscene-active.heater",
         "title": {
           "en": "A specific nightlight scene is active"
@@ -3349,6 +3758,106 @@
         }
       ],
       "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Device info"
+          },
+          "children": [
+            {
+              "id": "devicemodel",
+              "type": "label",
+              "label": {
+                "en": "Model"
+              },
+              "value": "Hxxxxxx"
+            },
+            {
+              "id": "devicecapabilities",
+              "type": "label",
+              "label": {
+                "en": "Capabilities"
+              },
+              "value": "{}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "govee-group",
+      "name": {
+        "en": "Light group"
+      },
+      "class": "light",
+      "platforms": [
+        "local",
+        "cloud"
+      ],
+      "connectivity": [
+        "cloud"
+      ],
+      "capabilities": [
+        "onoff",
+        "dim",
+        "light_saturation",
+        "light_hue",
+        "light_temperature",
+        "light_mode",
+        "lightScenes.group",
+        "lightDiyScenes.group",
+        "snapshots.group",
+        "musicMode.group",
+        "dreamViewToggle.group",
+        "gradientToggle.group",
+        "segmentControlColor.group",
+        "segmentControlBrightness.group"
+      ],
+      "images": {
+        "small": "/drivers/govee-group/assets/images/small.png",
+        "large": "/drivers/govee-group/assets/images/large.png",
+        "xlarge": "/drivers/govee-group/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "api_settings"
+        },
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "options": {
+            "singular": false
+          },
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Advanced UI components"
+          },
+          "children": [
+            {
+              "id": "ui_enhance",
+              "type": "checkbox",
+              "value": false,
+              "hint": {
+                "en": "Enable this option to get additional slider components to interact with light and diy scenes. An App restart is necessary for the changes to become visible"
+              },
+              "label": {
+                "en": "Light Scene components"
+              },
+              "highlight": true
+            }
+          ]
+        },
         {
           "type": "group",
           "label": {

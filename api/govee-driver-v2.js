@@ -5,6 +5,7 @@ const tinycolor = require('tinycolor2');
 const gv = require('./govee-api-v2');
 const fs = require('fs');
 const path = require('path');
+const { isGroupSku } = require('../lib/govee-groups');
 
 class GoveeDriver extends Driver {
   /**
@@ -84,13 +85,15 @@ class GoveeDriver extends Driver {
     });
     //Now we filter on types
     var filteredDevices=null;
-    if (type=='device' || type=='appliance')
+    if (type=='group')
+      //Groups made in the Govee app have no type; they get their own driver
+      filteredDevices = devices.filter(n => isGroupSku(n.data.model));
+    else if (type=='device' || type=='appliance')
       if(type=='device')
-        //A GeneralGroup (a Govee group of lights) has no type, but is controlled like one light
-        filteredDevices = devices.filter(n => n.data.type === 'devices.types.light' || n.data.model === 'GeneralGroup');
-      else         
-        filteredDevices = devices.filter(n => n.data.type !== 'devices.types.light' && n.data.model !== 'GeneralGroup');
-    else         
+        filteredDevices = devices.filter(n => n.data.type === 'devices.types.light');
+      else
+        filteredDevices = devices.filter(n => n.data.type !== 'devices.types.light' && !isGroupSku(n.data.model));
+    else
       filteredDevices = devices.filter(n => n.data.type === 'devices.types.'+type);
     this.log ('listed: '+filteredDevices.length+' govee '+type);
     return filteredDevices;
@@ -101,7 +104,7 @@ class GoveeDriver extends Driver {
    * own icon when we have one, otherwise none, so Homey shows the driver icon.
    */
   pairingIcon(sku) {
-    const file = sku === 'GeneralGroup' ? 'add_list_type_device_group.svg' : 'add_list_type_device_'+sku.substring(1)+'.svg';
+    const file = isGroupSku(sku) ? 'add_list_type_device_group.svg' : 'add_list_type_device_'+sku.substring(1)+'.svg';
     return fs.existsSync(path.join(__dirname, '..', 'assets', file)) ? '../../../assets/'+file : undefined;
   }
 

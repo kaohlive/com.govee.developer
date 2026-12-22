@@ -1,0 +1,34 @@
+[
+  {
+    "type": "group",
+    "label": { "en": "Advanced UI components" },
+    "children": [
+      {
+        "id": "ui_enhance",
+        "type": "checkbox",
+        "value": false,
+        "hint": { "en": "Enable this option to get additional slider components to interact with light and diy scenes. An App restart is necessary for the changes to become visible"},
+        "label": { "en": "Light Scene components" },
+        "highlight": true
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "label": { "en": "Device info" },
+    "children": [
+      {
+        "id": "devicemodel",
+        "type": "label",
+        "label": { "en": "Model" },
+        "value": "Hxxxxxx"
+      },
+      {
+        "id": "devicecapabilities",
+        "type": "label",
+        "label": { "en": "Capabilities" },
+        "value": "{}"
+      }
+    ]
+  }
+]

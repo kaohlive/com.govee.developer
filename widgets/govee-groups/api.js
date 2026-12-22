@@ -1,6 +1,7 @@
 'use strict';
 
-const GROUP_SKUS = ['BaseGroup', 'SameModeGroup'];
+//DreamViewScenic has its own widget
+const GROUP_SKUS = ['BaseGroup', 'SameModeGroup', 'GeneralGroup'];
 
 module.exports = {
   /**
@@ -52,7 +53,8 @@ module.exports = {
     const mode = state ? 1 : 0;
 
     try {
-      await homey.app.cloudApi.devicesTurn(mode, sku, groupId);
+      //The widget stored the SKU it was set up with; Govee may have moved the group since
+      await homey.app.cloudApi.devicesTurn(mode, await homey.app.currentGroupSku(groupId, sku), groupId);
       return { success: true, id: groupId, isOn: state };
     } catch (error) {
       throw new Error(`Failed to toggle group: ${error.message}`);

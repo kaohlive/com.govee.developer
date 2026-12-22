@@ -5,6 +5,9 @@ const mqtt = require('mqtt');
 const { EventEmitter } = require('events');
 const gvCloud = require('./api/govee-api-v2');
 
+//How long the device list is reused to look up the current SKU of a group
+const GROUP_SKU_CACHE_MS = 5 * 60 * 1000;
+
 class GoveeApp extends Homey.App {
   /**
    * onInit is called when the app is initialized.
@@ -46,7 +49,7 @@ class GoveeApp extends Homey.App {
       return this.toggleVirtualDevice(args.device, args.state);
     });
     this._toggleGroupDevice.registerArgumentAutocompleteListener('device', async (query, args) => {
-      return this.getVirtualDevicesBySkus(['BaseGroup'], query, 'Device Group');
+      return this.getVirtualDevicesBySkus(['BaseGroup', 'GeneralGroup'], query, 'Device Group');
     });
 
     // Register SameModeGroup toggle action card
@@ -70,7 +73,7 @@ class GoveeApp extends Homey.App {
     const groupsWidget = this.homey.dashboards.getWidget('govee-groups');
     for (let i = 1; i <= 3; i++) {
       groupsWidget.registerSettingAutocompleteListener(`group${i}`, async (query) => {
-        return this.getVirtualDevicesBySkus(['BaseGroup', 'SameModeGroup'], query, 'Group');
+        return this.getVirtualDevicesBySkus(['BaseGroup', 'SameModeGroup', 'GeneralGroup'], query, 'Group');
       });
     }
 
@@ -212,6 +215,26 @@ class GoveeApp extends Homey.App {
   }
 
   /**
+   * The SKU a group has now. Govee moves groups between SKUs (BaseGroup and DreamViewScenic
+   * became GeneralGroup, same id), while Flows and widgets stored the SKU they were set up with.
+   * The device list is cached briefly so a series of commands costs one API call.
+   * @param {string} id The group's device id
+   * @param {string} storedSku The SKU stored when the Flow or widget was set up
+   */
+  async currentGroupSku(id, storedSku) {
+    try {
+      if (!this._groupSkuCache || Date.now() - this._groupSkuCache.at > GROUP_SKU_CACHE_MS) {
+        const response = await this.cloudApi.deviceList();
+        this._groupSkuCache = { at: Date.now(), skus: new Map(response.data.map(device => [String(device.device), device.sku])) };
+      }
+      return this._groupSkuCache.skus.get(String(id)) || storedSku;
+    } catch (error) {
+      this.error('Could not look up the current SKU of group '+id+', using the stored one:', error.message);
+      return storedSku;
+    }
+  }
+
+  /**
    * Get virtual devices of specific SKU types for autocomplete
    */
   async getVirtualDevicesBySkus(skus, query, description) {
@@ -258,7 +281,7 @@ class GoveeApp extends Homey.App {
     const action = state === 'on' ? 'activated' : 'deactivated';
 
     try {
-      await this.cloudApi.devicesTurn(mode, device.sku, device.id);
+      await this.cloudApi.devicesTurn(mode, await this.currentGroupSku(device.id, device.sku), device.id);
       this.log(`Virtual device "${device.name}" ${action}`);
       return true;
     } catch (error) {
@@ -282,9 +305,9 @@ class GoveeApp extends Homey.App {
 
     try {
       const response = await this.cloudApi.deviceList();
-      // Filter for DreamViewScenic virtual device groups
+      // DreamView scenes; Govee has moved many of them to GeneralGroup
       const dreamviewScenes = response.data.filter(device => {
-        return device.sku === 'DreamViewScenic';
+        return device.sku === 'DreamViewScenic' || device.sku === 'GeneralGroup';
       });
 
       // Filter by query and map to autocomplete format
@@ -319,7 +342,7 @@ class GoveeApp extends Homey.App {
     const action = state === 'on' ? 'activated' : 'deactivated';
 
     try {
-      await this.cloudApi.devicesTurn(mode, device.sku, device.id);
+      await this.cloudApi.devicesTurn(mode, await this.currentGroupSku(device.id, device.sku), device.id);
       this.log(`Dreamview scene "${device.name}" ${action}`);
       return true;
     } catch (error) {

@@ -16,7 +16,8 @@ module.exports = {
 
     try {
       const response = await homey.app.cloudApi.deviceList();
-      const dreamviewScenes = response.data.filter(device => device.sku === 'DreamViewScenic');
+      //Govee has moved many DreamView scenes to GeneralGroup
+      const dreamviewScenes = response.data.filter(device => device.sku === 'DreamViewScenic' || device.sku === 'GeneralGroup');
 
       return dreamviewScenes.map(device => ({
         name: device.deviceName,
@@ -50,7 +51,7 @@ module.exports = {
     try {
       // Get device state from cloud API. cloudApi.state returns the Govee
       // response payload directly, which is { sku, device, capabilities: [...] }.
-      const payload = await homey.app.cloudApi.state('DreamViewScenic', sceneId);
+      const payload = await homey.app.cloudApi.state(await homey.app.currentGroupSku(sceneId, 'DreamViewScenic'), sceneId);
 
       // Find the powerSwitch capability state
       let isOn = false;
@@ -95,8 +96,8 @@ module.exports = {
     }
 
     const mode = state ? 1 : 0;
-    // Use provided sku or fall back to DreamViewScenic
-    const deviceSku = sku || 'DreamViewScenic';
+    // The SKU the scene has now; the widget stored the one it was set up with
+    const deviceSku = await homey.app.currentGroupSku(sceneId, sku || 'DreamViewScenic');
 
     try {
       await homey.app.cloudApi.devicesTurn(mode, deviceSku, sceneId);

@@ -15,7 +15,7 @@
       "type": "application",
       "bom-ref": "sbom:root:com.govee.developer",
       "name": "com.govee.developer",
-      "version": "2.23.0",
+      "version": "2.24.0",
       "description": "Govee",
       "properties": [
         {

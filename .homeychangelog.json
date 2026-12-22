@@ -334,5 +334,8 @@
   },
   "2.23.0": {
     "en": "Govee light groups can now be added as one light, with on/off, brightness, colour and colour temperature. Govee does not report the state of a group, so Homey shows the last values it sent."
+  },
+  "2.24.0": {
+    "en": "New Light group driver: add any Govee group or DreamView scene as a light, with all the controls Govee offers for it. The old group and DreamView flow cards are deprecated but keep working, also for groups Govee has converted to its new group type."
   }
 }

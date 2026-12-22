@@ -51,8 +51,8 @@ function findColorTemperature(capabilitieslist) {
   return (capabilitieslist || []).find(function(e) { return COLOR_TEMPERATURE_INSTANCES.includes(e.instance) });
 }
 
-//A Govee group of lights accepts commands, but /device/state reports nothing for it
-const GROUP_SKUS = ['GeneralGroup'];
+//Groups accept commands, but /device/state reports nothing for them
+const { GROUP_SKUS } = require('../lib/govee-groups');
 
 class GoveeDevice extends Device {
   /**
@@ -389,17 +389,20 @@ class GoveeDevice extends Device {
   async addRemoveStandardCapabilities()
   {
     //Now create/update the capabilities based on the device
-    try {
-      if(!this.hasCapability('alarm_online.'+this.goveedevicetype))
-        await this.addCapability('alarm_online.'+this.goveedevicetype);
-    } catch (err) {
-      this.error('Failed to add alarm_online capability:', err.message);
-    }
-    try {
-      if(!this.hasCapability('alarm_connectivity'))
-        await this.addCapability('alarm_connectivity');
-    } catch (err) {
-      this.error('Failed to add alarm_connectivity capability:', err.message);
+    //Govee reports no online state for a group, so it gets no connectivity alarms
+    if (this.goveedevicetype != 'group') {
+      try {
+        if(!this.hasCapability('alarm_online.'+this.goveedevicetype))
+          await this.addCapability('alarm_online.'+this.goveedevicetype);
+      } catch (err) {
+        this.error('Failed to add alarm_online capability:', err.message);
+      }
+      try {
+        if(!this.hasCapability('alarm_connectivity'))
+          await this.addCapability('alarm_connectivity');
+      } catch (err) {
+        this.error('Failed to add alarm_connectivity capability:', err.message);
+      }
     }
     if(this.data.capabilitieslist.find(function(e) { return e.instance == "powerSwitch" })) {
       if(!this.hasCapability('onoff'))
@@ -552,7 +555,7 @@ class GoveeDevice extends Device {
     this.log('Now link capabilities with listeners');
     //Lights get one combined listener for power, brightness and colour (see lib/light-command-planner.js).
     //On other device types onoff is the appliance and colour its nightlight, so those keep separate listeners.
-    const isLight = this.goveedevicetype == 'light';
+    const isLight = this.goveedevicetype == 'light' || this.goveedevicetype == 'group';
     if (isLight)
       this.registerLightListener();
     if (!isLight && this.hasCapability('onoff'))
