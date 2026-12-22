@@ -32,6 +32,28 @@
   "components": [
     {
       "type": "library",
+      "bom-ref": "pkg:github/kaohlive/govee-lan-control@4a0cf8d52e15c9f6023dd7c0353591ff5331d8e8?project=.",
+      "name": "govee-lan-control",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:github/kaohlive/govee-lan-control@4a0cf8d52e15c9f6023dd7c0353591ff5331d8e8",
+      "properties": [
+        {
+          "name": "sbom:project",
+          "value": "."
+        },
+        {
+          "name": "sbom:dev",
+          "value": "false"
+        },
+        {
+          "name": "sbom:git-source",
+          "value": "git+ssh://git@github.com/kaohlive/Govee-LAN-Control.git#4a0cf8d52e15c9f6023dd7c0353591ff5331d8e8"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/%40babel/runtime@7.29.7?project=.",
       "name": "@babel/runtime",
       "version": "7.29.7",
@@ -458,24 +480,6 @@
         }
       ],
       "purl": "pkg:npm/fast-unique-numbers@8.0.13",
-      "properties": [
-        {
-          "name": "sbom:project",
-          "value": "."
-        },
-        {
-          "name": "sbom:dev",
-          "value": "false"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/govee-lan-control@3.0.2?project=.",
-      "name": "govee-lan-control",
-      "version": "3.0.2",
-      "scope": "required",
-      "purl": "pkg:npm/govee-lan-control@3.0.2",
       "properties": [
         {
           "name": "sbom:project",
